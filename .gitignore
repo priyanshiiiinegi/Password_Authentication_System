@@ -3,7 +3,12 @@ venv/
 __pycache__/
 *.py[cod]
 
-# Local authentication data (may contain account names, password hashes and salts)
+# Environment variables and secrets
+.env
+.env.*
+
+# Local authentication data
+# May contain account names, password hashes and salts
 database/*.db
 database/*.sqlite
 database/*.sqlite3
@@ -14,8 +19,10 @@ screenshots/
 *.mp4
 *.mov
 
-# Editor and OS files
+# Editor files
 .vscode/
 .idea/
+
+# Operating system files
 Thumbs.db
 .DS_Store
