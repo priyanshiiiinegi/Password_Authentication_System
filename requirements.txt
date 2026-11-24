@@ -1,0 +1,2 @@
+# No third-party Python packages are required.
+# Uses the Python standard library: tkinter, sqlite3, hashlib, hmac, secrets.
