@@ -1,171 +1,245 @@
+"""Simple graphical interface for the password authentication demo."""
+
 import tkinter as tk
 from tkinter import messagebox
 
+from auth import login_user, register_user
 from database import create_tables
-from auth import register_user, login_user
-
-# Make sure the database and table exist (fixes "no such table" crash)
-create_tables()
+from lockout import get_lock_remaining
 
 
-# Main Window
-root = tk.Tk()
-root.title("Password Authentication System")
-root.geometry("450x500")
-root.resizable(False, False)
-root.configure(bg="#1e293b")
+BACKGROUND = "#F3ECFF"
+PANEL = "#DCCBFF"
+CREAM = "#FFFFFF"
+TEXT = "#3B2852"
+MUTED = "#6B4C8D"
+ACCENT = "#70519B"
+SUCCESS = "#6B4C8D"
+ERROR = "#6B4C8D"
+FIELD_TEXT = "#2E1D3F"
+BUTTON_TEXT = "#FFFFFF"
 
 
-# Heading
-heading = tk.Label(
-    root,
-    text="Password Authentication System",
-    font=("Arial", 17, "bold"),
-    bg="#1e293b",
-    fg="white"
-)
-heading.pack(pady=25)
+class AuthenticationApp:
+    """Small Tkinter app for registering, logging in, and logging out."""
 
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Password Authentication System")
+        self.root.geometry("460x500")
+        self.root.resizable(False, False)
+        self.root.configure(bg=BACKGROUND)
 
-# Username
-username_label = tk.Label(
-    root,
-    text="Username",
-    font=("Arial", 12),
-    bg="#1e293b",
-    fg="white"
-)
-username_label.pack()
+        self.username_entry = None
+        self.password_entry = None
+        self.login_button = None
+        self.status_label = None
+        self.timer_id = None
+        self.show_login_screen()
 
-username_entry = tk.Entry(root, font=("Arial", 12), width=30)
-username_entry.pack(pady=8)
+    def clear_window(self):
+        """Remove the current screen before displaying the next one."""
+        for widget in self.root.winfo_children():
+            widget.destroy()
 
+    def show_login_screen(self):
+        """Display the registration and login form."""
+        if self.timer_id is not None:
+            self.root.after_cancel(self.timer_id)
+            self.timer_id = None
+        self.clear_window()
 
-# Password
-password_label = tk.Label(
-    root,
-    text="Password",
-    font=("Arial", 12),
-    bg="#1e293b",
-    fg="white"
-)
-password_label.pack(pady=5)
+        tk.Label(
+            self.root,
+            text="Password Authentication System",
+            font=("Arial", 18, "bold"),
+            bg=BACKGROUND,
+            fg=TEXT,
+        ).pack(pady=(30, 10))
 
-password_entry = tk.Entry(
-    root,
-    font=("Arial", 12),
-    width=30,
-    show="*"
-)
-password_entry.pack(pady=8)
+        tk.Label(
+            self.root,
+            text="Register an account or log in below",
+            font=("Arial", 11),
+            bg=BACKGROUND,
+            fg=MUTED,
+        ).pack(pady=(0, 20))
 
-# Password rule hint (applies at registration)
-hint_label = tk.Label(
-    root,
-    text="Password: 8+ chars, uppercase, lowercase, digit and symbol",
-    font=("Arial", 9),
-    bg="#1e293b",
-    fg="#94a3b8"
-)
-hint_label.pack()
+        form = tk.Frame(self.root, bg=BACKGROUND)
+        form.pack()
 
-
-# Show Password
-def toggle_password():
-    if password_entry.cget("show") == "*":
-        password_entry.config(show="")
-    else:
-        password_entry.config(show="*")
-
-
-show_password = tk.BooleanVar()
-
-show_checkbox = tk.Checkbutton(
-    root,
-    text="Show Password",
-    variable=show_password,
-    command=toggle_password,
-    bg="#1e293b",
-    fg="white",
-    selectcolor="#1e293b"
-)
-show_checkbox.pack(pady=5)
-
-
-# Register Function
-def register():
-    username = username_entry.get().strip()
-    password = password_entry.get()
-
-    if not username or not password:
-        messagebox.showwarning(
-            "Input Error",
-            "Please enter username and password."
+        tk.Label(
+            form, text="Username", font=("Arial", 11), bg=BACKGROUND, fg=TEXT
+        ).grid(row=0, column=0, sticky="w", pady=6)
+        self.username_entry = tk.Entry(
+            form, font=("Arial", 11), width=28, bg=CREAM, fg=FIELD_TEXT
         )
-        return
+        self.username_entry.grid(row=1, column=0, pady=(0, 10))
 
-    success, message = register_user(username, password)
-
-    if success:
-        messagebox.showinfo("Registration", message)
-    else:
-        messagebox.showerror("Registration Failed", message)
-
-    password_entry.delete(0, tk.END)
-
-
-# Login Function
-def login():
-    username = username_entry.get().strip()
-    password = password_entry.get()
-
-    if not username or not password:
-        messagebox.showwarning(
-            "Input Error",
-            "Please enter username and password."
+        tk.Label(
+            form, text="Password", font=("Arial", 11), bg=BACKGROUND, fg=TEXT
+        ).grid(row=2, column=0, sticky="w", pady=6)
+        password_row = tk.Frame(form, bg=BACKGROUND)
+        password_row.grid(row=3, column=0, pady=(0, 4))
+        self.password_entry = tk.Entry(
+            password_row, font=("Arial", 11), width=20, show="*", bg=CREAM, fg=FIELD_TEXT
         )
-        return
+        self.password_entry.grid(row=0, column=0, padx=(0, 6))
+        self.show_password = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            password_row,
+            text="Show",
+            variable=self.show_password,
+            command=self.toggle_password,
+            bg=BACKGROUND,
+            fg=TEXT,
+            activebackground=BACKGROUND,
+            activeforeground=TEXT,
+            selectcolor=PANEL,
+        ).grid(row=0, column=1)
 
-    success, message = login_user(username, password)
+        tk.Label(
+            form,
+            text="8+ characters with uppercase, lowercase, digit and symbol",
+            font=("Arial", 9),
+            bg=BACKGROUND,
+            fg=MUTED,
+        ).grid(row=4, column=0, pady=(0, 18))
 
-    if success:
-        messagebox.showinfo("Login Successful", message)
-    else:
-        messagebox.showerror("Login Failed", message)
+        buttons = tk.Frame(self.root, bg=BACKGROUND)
+        buttons.pack()
 
-    # Never leave the password sitting in the box
-    password_entry.delete(0, tk.END)
+        tk.Button(
+            buttons,
+            text="Register",
+            width=14,
+            font=("Arial", 11, "bold"),
+            bg=ACCENT,
+            fg=BUTTON_TEXT,
+            activebackground=PANEL,
+            command=self.register,
+        ).grid(row=0, column=0, padx=5)
+        self.login_button = tk.Button(
+            buttons,
+            text="Login",
+            width=14,
+            font=("Arial", 11, "bold"),
+            bg=PANEL,
+            fg=TEXT,
+            activebackground=ACCENT,
+            command=self.login,
+        )
+        self.login_button.grid(row=0, column=1, padx=5)
+
+        self.status_label = tk.Label(
+            self.root,
+            text="",
+            font=("Arial", 10, "bold"),
+            bg=BACKGROUND,
+            fg=ERROR,
+            wraplength=390,
+        )
+        self.status_label.pack(pady=(20, 0))
+
+        self.root.bind("<Return>", lambda event: self.login())
+        self.username_entry.focus_set()
+
+    def toggle_password(self):
+        """Show or hide the password currently being entered."""
+        self.password_entry.config(show="" if self.show_password.get() else "*")
+
+    def update_lock_timer(self, username):
+        """Update the on-screen countdown while an account is locked."""
+        remaining = get_lock_remaining(username)
+        if remaining <= 0:
+            self.timer_id = None
+            self.login_button.config(state=tk.NORMAL)
+            self.status_label.config(text="You can try logging in again.", fg=SUCCESS)
+            return
+
+        minutes, seconds = divmod(remaining, 60)
+        self.status_label.config(
+            text=f"Account locked. Try again in {minutes:02d}:{seconds:02d}.",
+            fg=ERROR,
+        )
+        self.timer_id = self.root.after(1000, self.update_lock_timer, username)
+
+    def get_credentials(self):
+        """Return the entered username and password."""
+        return self.username_entry.get().strip(), self.password_entry.get()
+
+    def register(self):
+        username, password = self.get_credentials()
+        if not username or not password:
+            messagebox.showwarning("Input error", "Please enter a username and password.")
+            return
+
+        success, message = register_user(username, password)
+        if success:
+            messagebox.showinfo("Registration", message)
+            self.password_entry.delete(0, tk.END)
+            self.status_label.config(text="Registration successful. You can now log in.", fg=SUCCESS)
+        else:
+            self.status_label.config(text=message, fg=ERROR)
+
+    def login(self):
+        username, password = self.get_credentials()
+        if not username or not password:
+            messagebox.showwarning("Input error", "Please enter a username and password.")
+            return
+
+        success, message = login_user(username, password)
+        self.password_entry.delete(0, tk.END)
+
+        if success:
+            self.show_success_screen(username)
+        else:
+            remaining = get_lock_remaining(username)
+            self.status_label.config(text=message, fg=ERROR)
+            if remaining > 0:
+                self.login_button.config(state=tk.DISABLED)
+                self.update_lock_timer(username)
+
+    def show_success_screen(self, username):
+        """Show a clear confirmation after a successful login."""
+        self.clear_window()
+        self.root.unbind("<Return>")
+
+        tk.Label(
+            self.root,
+            text="Login Successful",
+            font=("Arial", 22, "bold"),
+            bg=BACKGROUND,
+            fg=SUCCESS,
+        ).pack(pady=(80, 18))
+        tk.Label(
+            self.root,
+            text=f"Welcome, {username}!",
+            font=("Arial", 15),
+            bg=BACKGROUND,
+            fg=TEXT,
+        ).pack(pady=8)
+        tk.Label(
+            self.root,
+            text="You have successfully logged in.",
+            font=("Arial", 11),
+            bg=BACKGROUND,
+            fg=MUTED,
+        ).pack(pady=8)
+        tk.Button(
+            self.root,
+            text="Log out",
+            width=18,
+            font=("Arial", 11, "bold"),
+            bg=ACCENT,
+            fg=BUTTON_TEXT,
+            activebackground=PANEL,
+            command=self.show_login_screen,
+        ).pack(pady=30)
 
 
-# Register Button
-register_button = tk.Button(
-    root,
-    text="Register",
-    font=("Arial", 12, "bold"),
-    width=20,
-    bg="#2563eb",
-    fg="white",
-    command=register
-)
-register_button.pack(pady=12)
-
-
-# Login Button
-login_button = tk.Button(
-    root,
-    text="Login",
-    font=("Arial", 12, "bold"),
-    width=20,
-    bg="#16a34a",
-    fg="white",
-    command=login
-)
-login_button.pack(pady=5)
-
-
-# Press Enter to log in
-root.bind("<Return>", lambda event: login())
-
-
-# Run Application
-root.mainloop()
+if __name__ == "__main__":
+    create_tables()
+    root = tk.Tk()
+    AuthenticationApp(root)
+    root.mainloop()
