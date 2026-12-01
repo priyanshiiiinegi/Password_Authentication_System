@@ -10,11 +10,17 @@ MAX_ATTEMPTS = 3
 LOCK_SECONDS = 300
 
 
+def _normalize_username(username):
+    """Match auth.py normalization so lookups always align with stored usernames."""
+    return (username or "").strip().lower()
+
+
 def record_failed_attempt(username):
     """
     Add one failed attempt. The account locks on the 3rd failure.
     Returns (attempts, locked) or (None, False) if the user doesn't exist.
     """
+    username = _normalize_username(username)
 
     connection = get_connection()
 
@@ -61,6 +67,7 @@ def record_failed_attempt(username):
 
 def reset_failed_attempts(username):
     """Clear the failed-attempt counter (called after a successful login)."""
+    username = _normalize_username(username)
 
     connection = get_connection()
 
@@ -84,6 +91,7 @@ def get_lock_remaining(username):
     Return seconds left on the lock (0 if not locked).
     If the lock has expired, the account is unlocked automatically.
     """
+    username = _normalize_username(username)
 
     connection = get_connection()
 
@@ -123,6 +131,7 @@ def get_lock_remaining(username):
 
 def unlock_account(username):
     """Administrator unlock. Returns True if the user exists."""
+    username = _normalize_username(username)
 
     connection = get_connection()
 
